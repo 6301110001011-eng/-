@@ -34,10 +34,28 @@ const int  DETECT_DISTANCE_CM    = 25;    // ระยะตรวจจับ (
 const int  CLOSED_ANGLE          = 0;     // มุมฝาปิด
 const int  OPEN_ANGLE            = 90;    // มุมฝาเปิด
 const unsigned long OPEN_TIME_MS = 3000;  // เปิดค้าง 3 วินาที
+const int  STEP_DELAY_MS         = 10;    // ความเร็วหมุน: 0 = เร็วสุด, 10-20 = ช้าและนุ่ม (ฝาไม่กระแทก)
 
 Servo servo1;
+int  currentAngle = CLOSED_ANGLE;
 bool lidOpen = false;
 unsigned long lastDetectTime = 0;
+
+// ค่อย ๆ หมุนไปมุมเป้าหมาย (ช่วยให้ยกฝาหนักได้ และปิดไม่กระแทก)
+void moveLid(int target) {
+  if (STEP_DELAY_MS == 0) {
+    servo1.write(target);
+    delay(400);
+    currentAngle = target;
+    return;
+  }
+  int step = (target > currentAngle) ? 1 : -1;
+  while (currentAngle != target) {
+    currentAngle += step;
+    servo1.write(currentAngle);
+    delay(STEP_DELAY_MS);
+  }
+}
 
 void setLed(int pin, bool on) {
   digitalWrite(pin, (on != LED_ACTIVE_LOW) ? HIGH : LOW);
@@ -91,13 +109,12 @@ void loop() {
     if (!lidOpen) {
       Serial.println("-> OPEN");
       showOpen();
-      servo1.write(OPEN_ANGLE);
+      moveLid(OPEN_ANGLE);
       lidOpen = true;
     }
   } else if (lidOpen && millis() - lastDetectTime >= OPEN_TIME_MS) {
     Serial.println("-> CLOSE");
-    servo1.write(CLOSED_ANGLE);
-    delay(400);          // รอฝาปิดสนิทก่อนเปลี่ยนเป็นไฟแดง
+    moveLid(CLOSED_ANGLE);
     showClosed();
     lidOpen = false;
   }
