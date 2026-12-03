@@ -1,25 +1,33 @@
 /*
- * ถังขยะอัตโนมัติ + ไฟ LED แดง/เขียว
- * อุปกรณ์: Arduino UNO, HC-SR04, Servo 180 องศา, รางถ่าน AA 3 ก้อน, LED แดง, LED เขียว, ตัวต้านทาน 220 โอห์ม x 2
+ * ถังขยะอัตโนมัติ + โมดูลไฟ LED แดง/เขียว
+ * อุปกรณ์: Arduino UNO, HC-SR04, Servo MG996R (180 องศา), รางถ่าน AA 3 ก้อน,
+ *          โมดูลไฟแดง-เขียว (ขา VCC GND IN1 IN2), เบรดบอร์ด
  *
- * การต่อสาย
- *   Arduino GND (แถว POWER ตัวที่ 1) -> ราง - ของเบรดบอร์ด
- *   HC-SR04  VCC -> 5V     GND -> GND (แถว POWER ตัวที่ 2)   Trig -> D9   Echo -> D10
- *   Servo    ส้ม -> D5     น้ำตาล -> GND (ข้างขา 13)          แดง -> + รางถ่าน
- *   รางถ่าน  - -> ราง - ของเบรดบอร์ด
- *   LED เขียว ขายาว -> ตัวต้านทาน 220 -> D3   ขาสั้น -> ราง -
- *   LED แดง   ขายาว -> ตัวต้านทาน 220 -> D4   ขาสั้น -> ราง -
+ * การต่อสาย (ใช้ราง + และ - ฝั่งเดียวกันของเบรดบอร์ด)
+ *   Arduino 5V  -> ราง +          Arduino GND -> ราง -
+ *   HC-SR04     VCC -> ราง +   GND -> ราง -   Trig -> D9   Echo -> D10
+ *   โมดูล LED   VCC -> ราง +   GND -> ราง -   IN1 -> D3    IN2 -> D4
+ *   Servo       ส้ม -> D5      น้ำตาล -> ราง -   แดง -> + รางถ่าน
+ *   รางถ่าน     - (ดำ) -> ราง -
+ *   (ห้ามต่อ + รางถ่าน เข้าราง + ของเบรดบอร์ด)
  *
- * ไฟเขียว = ฝาเปิด (ทิ้งขยะได้), ไฟแดง = ฝาปิด
+ * ไฟเขียว = ฝาเปิด, ไฟแดง = ฝาปิด
  */
 
 #include <Servo.h>
 
-const int SERVO_PIN     = 5;
-const int TRIG_PIN      = 9;
-const int ECHO_PIN      = 10;
-const int GREEN_LED_PIN = 3;
-const int RED_LED_PIN   = 4;
+const int SERVO_PIN = 5;
+const int TRIG_PIN  = 9;
+const int ECHO_PIN  = 10;
+const int IN1_PIN   = 3;
+const int IN2_PIN   = 4;
+
+// ---------- ตั้งค่าโมดูล LED ----------
+// ถ้าสีสลับกัน (เขียวตอนปิด) ให้สลับ 2 บรรทัดนี้
+const int RED_PIN   = IN1_PIN;
+const int GREEN_PIN = IN2_PIN;
+// ถ้าไฟติดกลับกัน (ดับตอนควรติด) ให้เปลี่ยนเป็น true
+const bool LED_ACTIVE_LOW = false;
 
 // ---------- ค่าที่ปรับได้ ----------
 const int  DETECT_DISTANCE_CM    = 25;    // ระยะตรวจจับ (ซม.)
@@ -31,15 +39,12 @@ Servo servo1;
 bool lidOpen = false;
 unsigned long lastDetectTime = 0;
 
-void showOpen() {
-  digitalWrite(GREEN_LED_PIN, HIGH);
-  digitalWrite(RED_LED_PIN, LOW);
+void setLed(int pin, bool on) {
+  digitalWrite(pin, (on != LED_ACTIVE_LOW) ? HIGH : LOW);
 }
 
-void showClosed() {
-  digitalWrite(GREEN_LED_PIN, LOW);
-  digitalWrite(RED_LED_PIN, HIGH);
-}
+void showOpen()   { setLed(GREEN_PIN, true);  setLed(RED_PIN, false); }
+void showClosed() { setLed(GREEN_PIN, false); setLed(RED_PIN, true);  }
 
 long readDistance() {
   digitalWrite(TRIG_PIN, LOW);  delayMicroseconds(2);
@@ -54,13 +59,18 @@ void setup() {
   Serial.begin(9600);
   pinMode(TRIG_PIN, OUTPUT);
   pinMode(ECHO_PIN, INPUT);
-  pinMode(GREEN_LED_PIN, OUTPUT);
-  pinMode(RED_LED_PIN, OUTPUT);
+  pinMode(RED_PIN, OUTPUT);
+  pinMode(GREEN_PIN, OUTPUT);
 
-  // ทดสอบไฟตอนเปิดเครื่อง: เขียว 1 วินาที แล้วแดง
-  digitalWrite(GREEN_LED_PIN, HIGH);
+  // ทดสอบไฟตอนเปิดเครื่อง: แดง 1 วิ -> เขียว 1 วิ
+  setLed(GREEN_PIN, false);
+  setLed(RED_PIN, true);
+  Serial.println("[TEST] RED");
   delay(1000);
-  digitalWrite(GREEN_LED_PIN, LOW);
+  setLed(RED_PIN, false);
+  setLed(GREEN_PIN, true);
+  Serial.println("[TEST] GREEN");
+  delay(1000);
 
   servo1.attach(SERVO_PIN);
   servo1.write(CLOSED_ANGLE);
