@@ -67,6 +67,14 @@ void setup() {
   servo1.attach(SERVO_PIN);
   servo1.write(CLOSED_ANGLE);
   delay(500);
+
+  // ทดสอบเซอร์โวตอนเปิดเครื่อง: เปิด 90 -> ปิด 0 (1 รอบ)
+  Serial.println("[TEST] Servo open");
+  moveLid(OPEN_ANGLE);
+  delay(500);
+  Serial.println("[TEST] Servo close");
+  moveLid(CLOSED_ANGLE);
+
   Serial.println("Smart Trash Bin ready");
 }
 
